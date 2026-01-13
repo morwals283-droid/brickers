@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+</head>
+<body>
+  <section class="auth-hero">
+    <div class="auth-card">
+      <div class="auth-visual">
+        <div>
+          <div class="visual-brand"><span class="brand-mark"><img class="brand-logo-img" src="../assets/images/brickers_icon.png" alt="Brickers logo"><img class="brand-label-img" src="../assets/images/brickers_label.png" alt="Brickers"></span></div>
+          <div class="visual-tag">Comfort-first design meets street-ready style. Sign in to view your orders and profile.</div>
+          <div class="visual-cta">New season drop incoming - stay tuned</div>
+        </div>
+      </div>
+      <div class="auth-form">
+        <h1>Welcome back</h1>
+        <p class="note">Sign in to access your account.</p>
+
+        <div id="message"></div>
+
+        <form id="loginForm">
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" required placeholder="you@example.com">
+          </div>
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" required placeholder="********">
+          </div>
+          <div class="form-group">
+            <button type="submit">Sign in</button>
+          </div>
+        </form>
+
+        <div class="links">
+          <a class="link-fancy" href="../index.html">Back to home</a>
+          <a class="btn-alt open-register" href="#">Don't have an account? Register</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="../scripts/main.js"></script>
+    <script>
+    const form = document.getElementById('loginForm')
+    const message = document.getElementById('message')
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      message.textContent = ''
+      const data = {
+        email: form.email.value.trim(),
+        password: form.password.value
+      }
+      try {
+        const submitBtn = form.querySelector('button[type="submit"]')
+        if (submitBtn){ submitBtn.disabled = true; submitBtn.classList.add('loading') }
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          message.textContent = json.error || 'Login failed'
+          message.className = 'error'
+          if (submitBtn){ submitBtn.disabled = false; submitBtn.classList.remove('loading') }
+          return
+        }
+        localStorage.setItem('bf_token', json.token)
+        try {
+          const meRes = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + json.token } })
+          const meJson = await meRes.json()
+          message.textContent = 'Login successful - redirecting...'
+          message.className = 'success'
+          setTimeout(() => {
+            if (submitBtn){ submitBtn.disabled = false; submitBtn.classList.remove('loading') }
+            if (meRes.ok && meJson.user && meJson.user.is_admin === 1) {
+              location.href = '/pages/admin.html'
+            } else {
+              location.href = '/index.html'
+            }
+          }, 600)
+        } catch (e) {
+          message.textContent = 'Login successful - redirecting home...'
+          message.className = 'success'
+          setTimeout(() => { if (submitBtn){ submitBtn.disabled = false; submitBtn.classList.remove('loading') } location.href = '/index.html' }, 800)
+        }
+      } catch (err) {
+        message.textContent = 'Network error'
+        message.className = 'error'
+        const submitBtn = form.querySelector('button[type="submit"]')
+        if (submitBtn){ submitBtn.disabled = false; submitBtn.classList.remove('loading') }
+      }
+    })
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+

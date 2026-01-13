@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Products - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../index.html"><span class="brand-mark"><img class="brand-logo-img" src="../assets/images/brickers_icon.png" alt="Brickers logo"><img class="brand-label-img" src="../assets/images/brickers_label.png" alt="Brickers"></span></a>
+      <nav class="main-nav">
+        <div class="nav-item nav-products">
+          <a href="../pages/products.html" class="nav-link">Products</a>
+          <div class="nav-dropdown" data-nav-dropdown></div>
+        </div>
+        <a href="../pages/cart.html">Cart</a>
+        <a href="../pages/about.html">About</a>
+        <a href="../pages/contact.html">Contact</a>
+        <span class="auth-links">
+  <a href="/pages/login.html">Login/Register</a>
+</span>
+        <span id="accountArea" style="margin-left:1rem"></span>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="product-controls">
+      <div>
+        <div class="eyebrow">Browse</div>
+        <h1 class="page-title">All products</h1>
+        <p id="statusMsg" class="muted">Loading products...</p>
+      </div>
+      <div class="filters">
+        <div class="select" data-select>
+          <span class="select-label">Filter</span>
+          <button class="select-btn" type="button" aria-haspopup="listbox" aria-expanded="false" id="filterBtn">
+            <span data-value="" id="filterText">All categories</span>
+          </button>
+          <ul class="select-options" role="listbox" aria-labelledby="filterBtn" id="filterOptions"></ul>
+        </div>
+        <div class="select" data-select>
+          <span class="select-label">Sort</span>
+          <button class="select-btn" type="button" aria-haspopup="listbox" aria-expanded="false" id="sortBtn">
+            <span data-value="newest" id="sortText">Newest</span>
+          </button>
+          <ul class="select-options" role="listbox" aria-labelledby="sortBtn" id="sortOptions">
+            <li class="select-option" role="option" data-value="newest">Newest</li>
+            <li class="select-option" role="option" data-value="price-asc">Price: low to high</li>
+            <li class="select-option" role="option" data-value="price-desc">Price: high to low</li>
+            <li class="select-option" role="option" data-value="name-asc">Name: A-Z</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div id="productsWrap" class="grid"></div>
+  </div>
+
+  <!-- Size selection modal -->
+  <div class="modal-overlay" id="sizeModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="sizeTitle">
+      <div class="modal-title" id="sizeTitle">Select size</div>
+      <div class="muted" id="sizeProductName"></div>
+      <div class="size-grid" id="sizeGrid">
+        <button type="button" class="size-pill active" data-size="S">S</button>
+        <button type="button" class="size-pill" data-size="M">M</button>
+        <button type="button" class="size-pill" data-size="L">L</button>
+        <button type="button" class="size-pill" data-size="XL">XL</button>
+      </div>
+      <div class="qty-stepper">
+        <label for="sizeQty">Qty</label>
+        <button type="button" class="qty-btn" id="sizeDec">-</button>
+        <input id="sizeQty" class="qty-input premium-input" type="number" min="1" value="1">
+        <button type="button" class="qty-btn" id="sizeInc">+</button>
+      </div>
+      <div style="display:flex;gap:.6rem;justify-content:flex-end">
+        <button type="button" class="btn" id="sizeCancel">Cancel</button>
+        <button type="button" class="btn-primary" id="sizeConfirm"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"></path></svg>Add to cart</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const statusMsg = document.getElementById('statusMsg')
+    const productsWrap = document.getElementById('productsWrap')
+    const filterOptions = document.getElementById('filterOptions')
+    const filterText = document.getElementById('filterText')
+    const sortText = document.getElementById('sortText')
+    let allProducts = []
+    const params = new URLSearchParams(location.search)
+    const initialCategory = params.get('category') || ''
+
+    const sizeModal = document.getElementById('sizeModal')
+    const sizeGrid = document.getElementById('sizeGrid')
+    const sizeConfirm = document.getElementById('sizeConfirm')
+    const sizeCancel = document.getElementById('sizeCancel')
+    const sizeProductName = document.getElementById('sizeProductName')
+    const sizeQty = document.getElementById('sizeQty')
+    const sizeDec = document.getElementById('sizeDec')
+    const sizeInc = document.getElementById('sizeInc')
+    let modalProduct = null
+    let modalSourceBtn = null
+
+    function money(cents){
+      try{ return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(cents)/100) }
+      catch(e){ return 'Rs ' + (Number(cents)/100).toFixed(2) }
+    }
+
+    function getSelectedValue(el){ return el.getAttribute('data-value') || '' }
+    function setSelected(el, value, label){ el.setAttribute('data-value', value); el.textContent = label }
+
+    function closeAllSelects(){
+      document.querySelectorAll('[data-select]').forEach(s => {
+        s.classList.remove('open')
+        const btn = s.querySelector('.select-btn')
+        if (btn) btn.setAttribute('aria-expanded','false')
+      })
+    }
+
+    function wireSelect(selectEl){
+      const btn = selectEl.querySelector('.select-btn')
+      const options = selectEl.querySelector('.select-options')
+      if (!btn || !options) return
+      btn.addEventListener('click', (e)=>{
+        e.stopPropagation()
+        const isOpen = selectEl.classList.contains('open')
+        closeAllSelects()
+        selectEl.classList.toggle('open', !isOpen)
+        btn.setAttribute('aria-expanded', String(!isOpen))
+      })
+      options.addEventListener('click', (e)=>{
+        const item = e.target.closest('.select-option')
+        if (!item) return
+        const value = item.getAttribute('data-value') || ''
+        const label = item.textContent.trim()
+        const labelEl = btn.querySelector('span')
+        if (labelEl) setSelected(labelEl, value, label)
+        closeAllSelects()
+        applyFilters()
+      })
+    }
+
+    document.addEventListener('click', closeAllSelects)
+    wireSelect(document.querySelectorAll('[data-select]')[0])
+    wireSelect(document.querySelectorAll('[data-select]')[1])
+
+    function openSizeModal(product, sourceBtn){
+      modalProduct = product
+      modalSourceBtn = sourceBtn
+      sizeProductName.textContent = product.name
+      sizeGrid.querySelectorAll('.size-pill').forEach(b => b.classList.remove('active'))
+      const def = sizeGrid.querySelector('[data-size="M"]') || sizeGrid.querySelector('.size-pill')
+      if (def) def.classList.add('active')
+      if (sizeQty) sizeQty.value = 1
+      sizeModal.classList.add('show')
+      sizeModal.setAttribute('aria-hidden', 'false')
+    }
+
+    function closeSizeModal(){
+      sizeModal.classList.remove('show')
+      sizeModal.setAttribute('aria-hidden', 'true')
+    }
+
+    sizeGrid.addEventListener('click', (e)=>{
+      const btn = e.target.closest('.size-pill')
+      if (!btn) return
+      sizeGrid.querySelectorAll('.size-pill').forEach(b => b.classList.remove('active'))
+      btn.classList.add('active')
+    })
+
+    sizeDec.addEventListener('click', () => {
+      const val = Math.max(1, Number(sizeQty.value || 1) - 1)
+      sizeQty.value = val
+    })
+
+    sizeInc.addEventListener('click', () => {
+      const val = Math.max(1, Number(sizeQty.value || 1) + 1)
+      sizeQty.value = val
+    })
+
+    sizeCancel.addEventListener('click', closeSizeModal)
+    sizeModal.addEventListener('click', (e)=>{ if (e.target === sizeModal) closeSizeModal() })
+    document.addEventListener('keydown', (e)=>{ if (e.key === 'Escape') closeSizeModal() })
+
+    sizeConfirm.addEventListener('click', () => {
+      if (!modalProduct) return
+      const active = sizeGrid.querySelector('.size-pill.active')
+      const size = active ? active.getAttribute('data-size') : 'M'
+      const qty = Math.max(1, Number(sizeQty && sizeQty.value || 1))
+      const cart = JSON.parse(localStorage.getItem('bf_cart') || '[]')
+      const existing = cart.find(item => String(item.id) === String(modalProduct.id) && String(item.size || '') === size)
+      if (existing) existing.qty += qty
+      else cart.push({ id: modalProduct.id, name: modalProduct.name, price_cents: modalProduct.price_cents, image_url: modalProduct.image_url, size, qty: qty })
+      localStorage.setItem('bf_cart', JSON.stringify(cart))
+      if (window.bfUpdateCartBadge) window.bfUpdateCartBadge()
+      if (window.bfAnimateToCart) window.bfAnimateToCart(modalSourceBtn || sizeConfirm)
+      closeSizeModal()
+    })
+
+    function applyFilters(){
+      let rows = allProducts.slice()
+      const cat = getSelectedValue(filterText)
+      if (cat) rows = rows.filter(p => String(p.category_id || p.category_slug || '') === cat)
+      const sortVal = getSelectedValue(sortText) || 'newest'
+      switch (sortVal){
+        case 'price-asc':
+          rows.sort((a,b)=> Number(a.price_cents) - Number(b.price_cents))
+          break
+        case 'price-desc':
+          rows.sort((a,b)=> Number(b.price_cents) - Number(a.price_cents))
+          break
+        case 'name-asc':
+          rows.sort((a,b)=> String(a.name).localeCompare(String(b.name)))
+          break
+        default:
+          rows.sort((a,b)=> new Date(b.created_at) - new Date(a.created_at))
+      }
+      renderProducts(rows)
+    }
+
+    function renderProducts(rows){
+      productsWrap.innerHTML = ''
+      if (rows.length === 0){ statusMsg.textContent = 'No products available'; return }
+      statusMsg.textContent = ''
+      rows.forEach(p => {
+        const card = document.createElement('article')
+        card.className = 'card'
+        const link = document.createElement('a')
+        link.className = 'product-link'
+        link.href = '/pages/product.html?id=' + encodeURIComponent(p.id)
+        const img = document.createElement('img')
+        img.src = p.image_url || '/assets/images/placeholder-1.jpg'
+        img.alt = p.name
+        const h4 = document.createElement('h4')
+        h4.textContent = p.name
+        const cat = document.createElement('div')
+        cat.className = 'muted'
+        cat.textContent = p.category_name ? p.category_name : ''
+        const price = document.createElement('p')
+        price.className = 'price'
+        price.textContent = money(p.price_cents)
+        const btn = document.createElement('button')
+        btn.className = 'btn'
+        btn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"></path></svg>Add to cart'
+        btn.addEventListener('click', () => openSizeModal(p, btn))
+        link.appendChild(img)
+        link.appendChild(h4)
+        card.appendChild(link)
+        card.appendChild(cat)
+        card.appendChild(price)
+        card.appendChild(btn)
+        productsWrap.appendChild(card)
+      })
+    }
+
+    async function loadProducts(){
+      statusMsg.textContent = 'Loading products...'
+      try{
+        const res = await fetch('/api/products')
+        if (!res.ok) throw new Error('Server error ' + res.status)
+        const j = await res.json()
+        allProducts = j.products || []
+        if (allProducts.length === 0){ statusMsg.textContent = 'No products available'; return }
+        const categories = new Map()
+        allProducts.forEach(p => {
+          if (p.category_slug || p.category_id || p.category_name) {
+            const key = String(p.category_slug || p.category_id)
+            if (!categories.has(key)) categories.set(key, p.category_name || 'Category')
+          }
+        })
+        filterOptions.innerHTML = ''
+        const allItem = document.createElement('li')
+        allItem.className = 'select-option'
+        allItem.setAttribute('role','option')
+        allItem.setAttribute('data-value','')
+        allItem.textContent = 'All categories'
+        filterOptions.appendChild(allItem)
+        Array.from(categories.entries()).forEach(([key, name]) => {
+          const opt = document.createElement('li')
+          opt.className = 'select-option'
+          opt.setAttribute('role','option')
+          opt.setAttribute('data-value', key)
+          opt.textContent = name
+          filterOptions.appendChild(opt)
+        })
+        if (initialCategory && categories.has(initialCategory)) {
+          setSelected(filterText, initialCategory, categories.get(initialCategory))
+        } else {
+          setSelected(filterText, '', 'All categories')
+        }
+        applyFilters()
+      }catch(e){
+        console.error(e)
+        statusMsg.textContent = 'Error loading products. Please try again later.'
+      }
+    }
+
+    loadProducts()
+  </script>
+  <script src="../scripts/main.js"></script>
+</body>
+</html>
+
+
+
+

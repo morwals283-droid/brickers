@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cart - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../index.html"><span class="brand-mark"><img class="brand-logo-img" src="../assets/images/brickers_icon.png" alt="Brickers logo"><img class="brand-label-img" src="../assets/images/brickers_label.png" alt="Brickers"></span></a>
+      <nav class="main-nav">
+        <div class="nav-item nav-products">
+          <a href="../pages/products.html" class="nav-link">Products</a>
+          <div class="nav-dropdown" data-nav-dropdown></div>
+        </div>
+        <a href="../pages/cart.html">Cart</a>
+        <a href="../pages/about.html">About</a>
+        <a href="../pages/contact.html">Contact</a>
+        <span class="auth-links">
+          <a href="/pages/login.html">Login/Register</a>
+        </span>
+        <span id="accountArea" style="margin-left:1rem"></span>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container" style="padding-top:1.5rem">
+    <h1 class="page-title">Your cart</h1>
+    <div id="cartWrap">Loading...</div>
+  </div>
+
+  <script>
+    const cartWrap = document.getElementById('cartWrap')
+    function formatINR(cents){
+      try{ return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(cents)/100) }
+      catch(e){ return 'Rs ' + (Number(cents)/100).toFixed(2) }
+    }
+
+    function renderCart(){
+      const cart = JSON.parse(localStorage.getItem('bf_cart') || '[]')
+      if (!cart.length){
+        cartWrap.innerHTML = '<p class="muted">Your cart is empty.</p><a class="btn" href="/pages/products.html">Continue shopping</a>'
+        return
+      }
+      let total = 0
+      const rows = cart.map((item, idx) => {
+        total += item.price_cents * item.qty
+        return `
+          <div style="display:flex;gap:1rem;align-items:center;border-bottom:1px solid #f1ece3;padding:.8rem 0">
+            <img src="${item.image_url || '/assets/images/placeholder-1.jpg'}" alt="${item.name}" style="width:72px;height:72px;border-radius:10px;object-fit:cover">
+            <div style="flex:1">
+              <div style="font-weight:600">${item.name}</div>
+              <div class="muted">Size: ${item.size || '-'} • ${formatINR(item.price_cents)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:.5rem">
+              <button class="btn" data-idx="${idx}" data-action="dec">-</button>
+              <span>${item.qty}</span>
+              <button class="btn" data-idx="${idx}" data-action="inc">+</button>
+            </div>
+            <button class="btn" data-idx="${idx}" data-action="remove">Remove</button>
+          </div>
+        `
+      }).join('')
+      cartWrap.innerHTML = `
+        <div>${rows}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:1rem">
+          <strong>Total: ${formatINR(total)}</strong>
+          <a class="btn-primary" href="/pages/checkout.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"></path></svg>Checkout</a>
+        </div>
+      `
+      cartWrap.querySelectorAll('button[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-idx'))
+          const action = btn.getAttribute('data-action')
+          const updated = JSON.parse(localStorage.getItem('bf_cart') || '[]')
+          if (!updated[idx]) return
+          if (action === 'inc') updated[idx].qty += 1
+          if (action === 'dec') updated[idx].qty = Math.max(1, updated[idx].qty - 1)
+          if (action === 'remove') updated.splice(idx, 1)
+          localStorage.setItem('bf_cart', JSON.stringify(updated))
+          if (window.bfUpdateCartBadge) window.bfUpdateCartBadge()
+          renderCart()
+        })
+      })
+    }
+
+    renderCart()
+  </script>
+  <script src="../scripts/main.js"></script>
+</body>
+</html>
+
+
+

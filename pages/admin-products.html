@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin - Products - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+  <style>
+    .admin-card{max-width:960px;margin:2rem auto;padding:1rem;background:#fff;border:1px solid #eee;border-radius:8px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:.5rem;text-align:left;border-bottom:1px solid #f0f0f0}
+    .thumb{width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #eee;background:#fafafa}
+    .muted{color:#666;font-size:0.9rem}
+    .form-row{display:flex;gap:.6rem;flex-wrap:wrap}
+    .form-row > div{flex:1 1 200px}
+    label{display:block;font-size:0.85rem;margin-bottom:0.25rem}
+    input[type="text"], input[type="number"], textarea, select{width:100%}
+    .actions{display:flex;gap:.5rem}
+    .btn{padding:.45rem .8rem;border-radius:6px;border:none;cursor:pointer}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-danger{background:#c0392b;color:#fff}
+    .btn-back{background:#f3f4f6;border:1px solid #e6e9ef;padding:.4rem .75rem;border-radius:8px;display:inline-flex;align-items:center;gap:.5rem;cursor:pointer;transition:transform .12s,box-shadow .12s}
+    .btn-back:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(20,20,60,0.06)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="admin-card">
+      <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem">
+        <button id="backBtn" class="btn-back" aria-label="Back to admin dashboard"><- Back</button>
+        <h2 style="margin:0">Product management</h2>
+      </div>
+      <div id="loginArea"></div>
+      <div id="mainArea" style="display:none">
+        <p class="muted">Manage catalog products - add, edit, deactivate.</p>
+        <h3>Products</h3>
+        <div id="tableWrap">Loading...</div>
+        <h3 style="margin-top:1rem">Add / Edit product</h3>
+        <form id="productForm">
+          <input type="hidden" id="pid">
+          <div class="form-row">
+            <div>
+              <label for="pname">Name</label>
+              <input id="pname" class="premium-input" required>
+            </div>
+            <div>
+              <label for="pcat">Category</label>
+              <select id="pcat" class="premium-select"></select>
+            </div>
+          </div>
+          <div class="form-row" style="margin-top:.6rem">
+            <div>
+              <label for="pprice">Price (INR)</label>
+              <input id="pprice" class="premium-input" type="number" step="0.01" required>
+            </div>
+            <div>
+              <label for="pinv">Inventory qty</label>
+              <input id="pinv" class="premium-input" type="number" value="0">
+            </div>
+          </div>
+          <div style="margin-top:.6rem">
+            <label for="pimageFile">Product image</label>
+            <input id="pimageFile" class="premium-input" type="file" accept="image/*">
+            <div class="muted" style="margin-top:.35rem">Upload a JPG/PNG. Leave empty to keep current image.</div>
+            <img id="pimagePreview" class="thumb" alt="Product image preview" style="display:none;margin-top:.5rem">
+          </div>
+          <div style="margin-top:.6rem">
+            <label for="pdesc">Description</label>
+            <textarea id="pdesc" class="premium-textarea" rows="3"></textarea>
+          </div>
+          <div style="margin-top:.6rem;display:flex;align-items:center;gap:.6rem">
+            <label><input type="checkbox" id="pactive" checked> Active</label>
+            <label style="margin-left:.6rem"><input type="checkbox" id="pfeatured"> Featured</label>
+            <div style="margin-left:auto">
+              <button id="saveBtn" class="btn btn-primary">Add Product</button>
+              <button id="cancelBtn" type="button" class="btn">Clear</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const loginArea = document.getElementById('loginArea')
+    const mainArea = document.getElementById('mainArea')
+    const tableWrap = document.getElementById('tableWrap')
+    const form = document.getElementById('productForm')
+    const pid = document.getElementById('pid')
+    const pname = document.getElementById('pname')
+    const pcat = document.getElementById('pcat')
+    const pprice = document.getElementById('pprice')
+    const pinv = document.getElementById('pinv')
+    const pimageFile = document.getElementById('pimageFile')
+    const pimagePreview = document.getElementById('pimagePreview')
+    const pdesc = document.getElementById('pdesc')
+    const pactive = document.getElementById('pactive')
+    const saveBtn = document.getElementById('saveBtn')
+    const cancelBtn = document.getElementById('cancelBtn')
+    const pfeatured = document.getElementById('pfeatured')
+
+    // Support token saved as 'token' (this admin UI) or fallback to 'bf_token'
+    function getToken(){ return localStorage.getItem('token') || localStorage.getItem('bf_token') }
+    function setToken(v){ localStorage.setItem('token', v) }
+    function clearToken(){ localStorage.removeItem('token'); localStorage.removeItem('bf_token') }
+
+    function renderLogin(){
+      loginArea.innerHTML = `
+        <div style="max-width:520px">
+          <h3>Admin sign-in</h3>
+          <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+            <input id="lemail" class="premium-input" placeholder="email" style="flex:1">
+            <input id="lpass" class="premium-input" placeholder="password" type="password" style="flex:1">
+            <button id="loginBtn" class="btn btn-primary">Login</button>
+          </div>
+          <div id="loginMsg" class="muted" style="margin-top:.6rem"></div>
+        </div>
+      `
+      document.getElementById('loginBtn').addEventListener('click', async ()=>{
+        const email = document.getElementById('lemail').value
+        const password = document.getElementById('lpass').value
+        if (!email || !password) return document.getElementById('loginMsg').textContent = 'Enter email & password'
+        document.getElementById('loginMsg').textContent = 'Signing in...'
+        try{
+          const res = await fetch('/api/login', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ email, password }) })
+          const j = await res.json()
+          if (!res.ok) return document.getElementById('loginMsg').textContent = j.error || 'Login failed'
+          setToken(j.token)
+          initAfterLogin()
+        }catch(err){ document.getElementById('loginMsg').textContent = 'Network error' }
+      })
+    }
+
+    // Format price as INR using Intl
+    function formatINR(cents){
+      try{
+        return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(cents)/100)
+      }catch(e){ return 'Rs ' + ((Number(cents)/100).toFixed(2)) }
+    }
+
+    async function initAfterLogin(){
+      loginArea.style.display = 'none'
+      mainArea.style.display = ''
+      await loadCategories()
+      await loadProducts()
+    }
+
+    async function loadCategories(){
+      try{
+        const res = await fetch('/api/categories')
+        const j = await res.json()
+        const cats = j.categories || []
+        pcat.innerHTML = ''
+        cats.forEach(c => { const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.name; pcat.appendChild(opt) })
+      }catch(e){ console.warn(e) }
+    }
+
+    async function loadProducts(){
+      const token = getToken()
+      try{
+        const res = await fetch('/api/admin/products', { headers: { 'Authorization': 'Bearer ' + token } })
+        const j = await res.json()
+        if(!res.ok){
+          loginArea.style.display = '';
+          mainArea.style.display = 'none';
+          loginArea.innerHTML = '<div class="muted">Access denied. Please login as admin.</div>'
+          renderLogin()
+          return
+        }
+        const rows = j.products || []
+        if(rows.length === 0){ tableWrap.innerHTML = '<div class="muted">No products</div>'; return }
+        const table = document.createElement('table')
+  const thead = document.createElement('thead')
+  thead.innerHTML = '<tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Inventory</th><th>Featured</th><th>Active</th><th>Actions</th></tr>'
+        table.appendChild(thead)
+        const tbody = document.createElement('tbody')
+        rows.forEach(p => {
+          const tr = document.createElement('tr')
+          const imgSrc = p.image_url || '/assets/images/placeholder-1.jpg'
+          tr.innerHTML = `<td><img class="thumb" src="${imgSrc}" alt="${p.name}"></td><td>${p.name}</td><td>${p.category ? p.category.name : ''}</td><td>${formatINR(p.price_cents)}</td><td>${p.inventory_qty}</td><td><label><input type="checkbox" class="featToggle" data-id="${p.id}" ${p.is_featured ? 'checked' : ''}> Featured</label></td><td>${p.is_active ? 'Yes' : 'No'}</td><td class="actions"><button data-id="${p.id}" class="editBtn btn">Edit</button><button data-id="${p.id}" class="delBtn btn btn-danger">Deactivate</button></td>`
+          tbody.appendChild(tr)
+        })
+        table.appendChild(tbody)
+        tableWrap.innerHTML = ''
+        tableWrap.appendChild(table)
+        // wire buttons
+        table.querySelectorAll('.editBtn').forEach(b => b.addEventListener('click', ()=> loadForEdit(b.dataset.id)))
+        table.querySelectorAll('.delBtn').forEach(b => b.addEventListener('click', ()=> deactivate(b.dataset.id)))
+        table.querySelectorAll('.featToggle').forEach(b => b.addEventListener('change', ()=> toggleFeatured(b.dataset.id, b.checked)))
+      }catch(e){ console.error(e); tableWrap.innerHTML = '<div class="muted">Error loading products</div>' }
+    }
+
+    async function loadForEdit(id){
+      const token = getToken()
+      try{
+        // Use admin products endpoint so we can load inactive products as well
+        const res = await fetch('/api/admin/products', { headers: { 'Authorization': 'Bearer ' + token } })
+        if (!res.ok) return alert('Product not found')
+        const j = await res.json()
+        const p = (j.products || []).find(x => String(x.id) === String(id))
+        if (!p) return alert('Product not found')
+        pid.value = p.id
+        pname.value = p.name
+        pprice.value = (p.price_cents/100).toFixed(2)
+        pinv.value = p.inventory_qty
+        if (pimagePreview){
+          if (p.image_url){ pimagePreview.src = p.image_url; pimagePreview.style.display = '' }
+          else { pimagePreview.style.display = 'none'; pimagePreview.removeAttribute('src') }
+        }
+        pdesc.value = p.description || ''
+  pactive.checked = p.is_active ? true : false
+  if (pfeatured) pfeatured.checked = p.is_featured ? true : false
+        // set category after categories loaded
+        setTimeout(()=>{ if (p.category) { pcat.value = p.category.id } }, 100)
+        saveBtn.textContent = 'Update Product'
+      }catch(e){ console.error(e) }
+    }
+
+    async function deactivate(id){
+      if (!confirm('Deactivate this product?')) return
+      const token = getToken()
+      try{
+        const res = await fetch('/api/admin/products/' + id, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } })
+        const j = await res.json()
+        if (!res.ok) return alert(j.error || 'Failed')
+        await loadProducts()
+      }catch(e){ alert('Network error') }
+    }
+
+    async function toggleFeatured(id, checked){
+      const token = getToken()
+      try{
+        const res = await fetch('/api/admin/products/' + id, { method: 'PATCH', headers: { 'Content-Type':'application/json', 'Authorization':'Bearer ' + token }, body: JSON.stringify({ is_featured: checked ? 1 : 0 }) })
+        const j = await res.json()
+        if(!res.ok) return alert(j.error || 'Update failed')
+        await loadProducts()
+      }catch(e){ alert('Network error') }
+    }
+
+    form.addEventListener('submit', async (e)=>{
+      e.preventDefault()
+      const token = getToken()
+      const data = new FormData()
+      data.append('name', pname.value.trim())
+      data.append('description', pdesc.value.trim())
+      data.append('price_cents', Math.round(Number(pprice.value || 0) * 100))
+      data.append('category_id', pcat.value || '')
+      data.append('inventory_qty', Number(pinv.value || 0))
+      data.append('is_active', pactive.checked ? 1 : 0)
+      data.append('is_featured', (pfeatured && pfeatured.checked) ? 1 : 0)
+      if (pimageFile && pimageFile.files && pimageFile.files[0]) data.append('image_file', pimageFile.files[0])
+      try{
+        let res, j
+        if (pid.value) {
+          res = await fetch('/api/admin/products/' + pid.value, { method: 'PATCH', headers: { 'Authorization':'Bearer ' + token }, body: data })
+          j = await res.json()
+          if(!res.ok) return alert(j.error || 'Update failed')
+        } else {
+          res = await fetch('/api/admin/products', { method: 'POST', headers: { 'Authorization':'Bearer ' + token }, body: data })
+          j = await res.json()
+          if(!res.ok) return alert(j.error || 'Create failed')
+        }
+        // success
+        pid.value = ''
+        form.reset()
+        if (pimagePreview){ pimagePreview.style.display = 'none'; pimagePreview.removeAttribute('src') }
+        saveBtn.textContent = 'Add Product'
+        await loadProducts()
+      }catch(e){ alert('Network error') }
+    })
+
+    // Defensive: attach handler only if the element exists and supports addEventListener.
+    if (cancelBtn && typeof cancelBtn.addEventListener === 'function') {
+      cancelBtn.addEventListener('click', ()=>{ pid.value=''; form.reset(); saveBtn.textContent='Add Product'; if (pimagePreview){ pimagePreview.style.display = 'none'; pimagePreview.removeAttribute('src') } })
+    } else {
+      // Log to help diagnose why the element isn't attachable in some environments
+      console.warn('admin-products: cancelBtn missing or does not support addEventListener', cancelBtn)
+    }
+
+    if (pimageFile && pimagePreview){
+      pimageFile.addEventListener('change', ()=>{
+        const file = pimageFile.files && pimageFile.files[0]
+        if (!file){ pimagePreview.style.display = 'none'; pimagePreview.removeAttribute('src'); return }
+        const url = URL.createObjectURL(file)
+        pimagePreview.src = url
+        pimagePreview.style.display = ''
+      })
+    }
+
+    // Initial logic: if token exists, show admin UI; otherwise show login
+    (async ()=>{
+      const t = getToken()
+      if (t) {
+        await initAfterLogin()
+      } else {
+        renderLogin()
+      }
+    })()
+    // Back button handler
+    const backBtn = document.getElementById('backBtn')
+    if (backBtn) backBtn.addEventListener('click', ()=> { location.href = '/pages/admin.html' })
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+

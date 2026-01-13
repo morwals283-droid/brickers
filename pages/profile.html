@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profile - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+  <style>
+    .profile-card{max-width:640px;margin:3rem auto;padding:2rem;border-radius:10px;border:1px solid #eee;background:#fff}
+    .profile-actions{margin-top:1rem}
+    .btn-logout{background:#444;color:#fff;padding:.5rem 1rem;border-radius:6px;border:none}
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../index.html"><span class="brand-mark"><img class="brand-logo-img" src="../assets/images/brickers_icon.png" alt="Brickers logo"><img class="brand-label-img" src="../assets/images/brickers_label.png" alt="Brickers"></span></a>
+      <nav class="main-nav">
+        <div class="nav-item nav-products">
+          <a href="../pages/products.html" class="nav-link">Products</a>
+          <div class="nav-dropdown" data-nav-dropdown></div>
+        </div>
+        <a href="../pages/cart.html">Cart</a>
+        <a href="../pages/about.html">About</a>
+        <a href="../pages/contact.html">Contact</a>
+        <span class="auth-links">
+          <a href="/pages/login.html">Login/Register</a>
+        </span>
+        <span id="accountArea" style="margin-left:1rem"></span>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="profile-card" id="card">
+      <h2>Profile</h2>
+      <div id="content">Loading...</div>
+      <div class="profile-actions">
+        <button id="logout" class="btn-logout">Log out</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const content = document.getElementById('content')
+    const token = localStorage.getItem('bf_token')
+    if (!token) {
+      location.href = '/pages/login.html'
+    }
+
+    async function load() {
+      try {
+        const res = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + token } })
+        const j = await res.json()
+        if (!res.ok) {
+          localStorage.removeItem('bf_token')
+          location.href = '/pages/login.html'
+          return
+        }
+        const u = j.user
+        content.innerHTML = `
+          <p><strong>Name:</strong> ${u.name || '-'}</p>
+          <p><strong>Email:</strong> ${u.email}</p>
+          <p><strong>Member since:</strong> ${new Date(u.created_at).toLocaleString()}</p>
+        `
+      } catch (err) {
+        content.textContent = 'Network error'
+      }
+    }
+
+    document.getElementById('logout').addEventListener('click', () => {
+      localStorage.removeItem('bf_token')
+      localStorage.removeItem('bf_cart')
+      if (window.bfUpdateCartBadge) window.bfUpdateCartBadge()
+      location.href = '/pages/login.html'
+    })
+
+    load()
+  </script>
+  <script src="../scripts/main.js"></script>
+</body>
+</html>
+
+
+

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin - Users - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+  <style>
+    .admin-card{max-width:960px;margin:2rem auto;padding:1.25rem;background:#fff;border:1px solid #eee;border-radius:10px;box-shadow:0 6px 20px rgba(20,20,60,0.04)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:.6rem;text-align:left;border-bottom:1px solid #f0f0f0}
+    .muted{color:#666;font-size:0.9rem}
+    .btn-logout{background:#444;color:#fff;padding:.45rem .9rem;border-radius:8px;border:none;cursor:pointer;transition:transform .15s ease,opacity .15s}
+    .btn-logout:hover{transform:translateY(-2px);opacity:.95}
+
+    /* Action tiles */
+    .admin-actions{display:flex;gap:1rem;margin-bottom:1rem;flex-wrap:wrap}
+    .action-tile{flex:0 0 260px;background:linear-gradient(180deg,#fff,#fbfbff);border:1px solid #e7e9f1;border-radius:10px;padding:1rem;display:flex;gap:.75rem;align-items:center;cursor:pointer;box-shadow:0 3px 10px rgba(20,20,60,0.03);transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s}
+    .action-tile:hover{transform:translateY(-6px);box-shadow:0 10px 30px rgba(20,20,60,0.08)}
+    .action-icon{width:44px;height:44px;border-radius:8px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+    .action-body{flex:1}
+    .action-title{font-weight:600;margin:0}
+    .action-sub{font-size:0.9rem;color:#666;margin-top:0.15rem}
+
+    /* subtle pulse animation for important tile */
+    @keyframes pulse { 0% { box-shadow:0 6px 18px rgba(99,102,241,0.06) } 70% { box-shadow:0 14px 40px rgba(99,102,241,0.06) } 100% { box-shadow:0 6px 18px rgba(99,102,241,0.06) } }
+    .action-tile.primary{border-color:rgba(99,102,241,0.12)}
+    .action-tile.primary .action-icon{background:linear-gradient(180deg,#6366f1,#4f46e5)}
+    .action-tile.primary:hover{animation:pulse 1.6s infinite}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="admin-card">
+      <h2 style="display:flex;align-items:center;gap:.6rem">Admin dashboard</h2>
+      <div class="admin-actions">
+        <div role="button" tabindex="0" class="action-tile primary" data-href="/pages/admin-products.html">
+          <div class="action-icon" aria-hidden="true">
+            <!-- products SVG -->
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3 7h18v10H3z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M7 7v-2a2 2 0 012-2h6a2 2 0 012 2v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="action-body"><div class="action-title">Manage products</div><div class="action-sub">Add, edit or deactivate catalog products</div></div>
+        </div>
+
+        <div role="button" tabindex="0" class="action-tile" data-href="/pages/admin-orders.html">
+          <div class="action-icon" style="background:#1f3d2d" aria-hidden="true">
+            <!-- orders SVG -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M4 6h16v12H4z" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M7 10h10M7 14h6" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </div>
+          <div class="action-body"><div class="action-title">Manage orders</div><div class="action-sub">Review and update order status</div></div>
+        </div>
+
+        <div role="button" tabindex="0" class="action-tile" data-href="/pages/admin.html">
+          <div class="action-icon" style="background:#10b981" aria-hidden="true">
+            <!-- users SVG -->
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M16 11c1.657 0 3-1.567 3-3.5S17.657 4 16 4s-3 1.567-3 3.5S14.343 11 16 11zM8 11c1.657 0 3-1.567 3-3.5S9.657 4 8 4 5 5.567 5 7.5 6.343 11 8 11z" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M2 20c0-3.314 2.686-6 6-6h8c3.314 0 6 2.686 6 6" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" fill="none"></path></svg>
+          </div>
+          <div class="action-body"><div class="action-title">Users</div><div class="action-sub">View registered users</div></div>
+        </div>
+      </div>
+      <div id="status">Loading users...</div>
+      <div id="table"></div>
+      <div style="margin-top:1rem">
+        <button id="logout" class="btn-logout">Log out</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('bf_token')
+    if (!token) {
+      location.href = '/pages/admin-login.html'
+    }
+    const status = document.getElementById('status')
+    const tableWrap = document.getElementById('table')
+    async function loadUsers(){
+      try{
+        const res = await fetch('/api/admin/users', { headers: { 'Authorization': 'Bearer ' + token } })
+        const j = await res.json()
+        if(!res.ok){
+          status.textContent = j.error || 'Could not load users'
+          status.className = 'muted'
+          return
+        }
+        const users = j.users || []
+        if(users.length === 0){
+          status.textContent = 'No users found'
+          return
+        }
+        status.textContent = ''
+        const table = document.createElement('table')
+        const thead = document.createElement('thead')
+        thead.innerHTML = '<tr><th>ID</th><th>Email</th><th>Name</th><th>Created</th></tr>'
+        table.appendChild(thead)
+        const tbody = document.createElement('tbody')
+        users.forEach(u => {
+          const tr = document.createElement('tr')
+          tr.innerHTML = `<td>${u.id}</td><td>${u.email}</td><td>${u.name || ''}</td><td>${new Date(u.created_at).toLocaleString()}</td>`
+          tbody.appendChild(tr)
+        })
+        table.appendChild(tbody)
+        tableWrap.appendChild(table)
+      } catch(err){
+        status.textContent = 'Network error'
+      }
+    }
+    document.getElementById('logout').addEventListener('click', ()=>{
+      localStorage.removeItem('bf_token')
+      localStorage.removeItem('bf_cart')
+      if (window.bfUpdateCartBadge) window.bfUpdateCartBadge()
+      location.href = '/pages/login.html'
+    })
+    loadUsers()
+    // Keyboard activation for action tiles (Enter / Space)
+    document.querySelectorAll('.action-tile').forEach(t => {
+      t.addEventListener('click', ()=>{ const href = t.getAttribute('data-href'); if (href) location.href = href })
+      t.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar'){
+          ev.preventDefault(); t.click()
+        }
+      })
+    })
+  </script>
+</body>
+</html>
+
+
+
+
+

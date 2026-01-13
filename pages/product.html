@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product Details - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../index.html"><span class="brand-mark"><img class="brand-logo-img" src="../assets/images/brickers_icon.png" alt="Brickers logo"><img class="brand-label-img" src="../assets/images/brickers_label.png" alt="Brickers"></span></a>
+      <nav class="main-nav">
+        <div class="nav-item nav-products">
+          <a href="../pages/products.html" class="nav-link">Products</a>
+          <div class="nav-dropdown" data-nav-dropdown></div>
+        </div>
+        <a href="../pages/cart.html">Cart</a>
+        <a href="../pages/about.html">About</a>
+        <a href="../pages/contact.html">Contact</a>
+        <span class="auth-links">
+          <a href="/pages/login.html">Login/Register</a>
+        </span>
+        <span id="accountArea" style="margin-left:1rem"></span>
+      </nav>
+    </div>
+  </header>
+
+  <div class="product-detail">
+    <div id="productDetail" class="product-detail-grid" style="margin-top:1rem">Loading product...</div>
+    <div class="similar-wrap" id="similarWrap" style="display:none">
+      <div class="similar-head">
+        <h3 style="margin:0">Similar products</h3>
+        <span class="muted">More you might like</span>
+      </div>
+      <div class="similar-track" id="similarTrack"></div>
+    </div>
+  </div>
+
+  <script>
+    const detailWrap = document.getElementById('productDetail')
+    const similarWrap = document.getElementById('similarWrap')
+    const similarTrack = document.getElementById('similarTrack')
+    const params = new URLSearchParams(location.search)
+    const productId = params.get('id')
+
+    function formatINR(cents){
+      try{
+        return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(cents)/100)
+      }catch(e){ return 'Rs ' + (Number(cents)/100).toFixed(2) }
+    }
+
+    function renderProduct(p){
+      detailWrap.innerHTML = `
+        <div class="detail-media">
+          <img src="${p.image_url || '/assets/images/placeholder-1.jpg'}" alt="${p.name}">
+        </div>
+        <div class="detail-info">
+          <h1>${p.name}</h1>
+          <p class="price">${formatINR(p.price_cents)}</p>
+          <p class="muted">${p.description || 'Comfort-first essentials designed for everyday wear.'}</p>
+          <div style="margin-top:.8rem">
+            <div class="muted" style="margin-bottom:.3rem">Select size</div>
+            <div class="size-options" id="sizeOptions">
+              <button type="button" class="size-btn active" data-size="S">S</button>
+              <button type="button" class="size-btn" data-size="M">M</button>
+              <button type="button" class="size-btn" data-size="L">L</button>
+              <button type="button" class="size-btn" data-size="XL">XL</button>
+            </div>
+          </div>
+          <div class="qty-row">
+            <span class="muted">Qty</span>
+            <input id="qtyInput" class="premium-input" type="number" min="1" value="1">
+          </div>
+          <button id="addToCartBtn" class="btn-primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"></path></svg>Add to cart</button>
+          <div id="detailMsg" class="muted" style="margin-top:.6rem"></div>
+        </div>
+      `
+
+      const sizeOptions = document.getElementById('sizeOptions')
+      const msg = document.getElementById('detailMsg')
+      const qtyInput = document.getElementById('qtyInput')
+      const addBtn = document.getElementById('addToCartBtn')
+
+      sizeOptions.querySelectorAll('.size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sizeOptions.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'))
+          btn.classList.add('active')
+        })
+      })
+
+      addBtn.addEventListener('click', () => {
+        const activeSize = sizeOptions.querySelector('.size-btn.active')
+        const size = activeSize ? activeSize.dataset.size : 'M'
+        const qty = Math.max(1, Number(qtyInput.value || 1))
+        const cart = JSON.parse(localStorage.getItem('bf_cart') || '[]')
+        const existing = cart.find(item => String(item.id) === String(p.id) && item.size === size)
+        if (existing) existing.qty += qty
+        else cart.push({ id: p.id, name: p.name, price_cents: p.price_cents, image_url: p.image_url, size, qty })
+        localStorage.setItem('bf_cart', JSON.stringify(cart))
+        if (window.bfUpdateCartBadge) window.bfUpdateCartBadge()
+        if (window.bfAnimateToCart) window.bfAnimateToCart(addBtn)
+        msg.innerHTML = `Added ${qty} item(s) - size ${size}. <a class="mini-cta" href="/pages/cart.html">View cart</a> <a class="mini-cta primary" href="/pages/checkout.html">Checkout</a>`
+      })
+    }
+
+    function renderSimilar(items){
+      if (!items.length) return
+      similarTrack.innerHTML = ''
+      items.forEach(p => {
+        const card = document.createElement('article')
+        card.className = 'card'
+        const link = document.createElement('a')
+        link.className = 'product-link'
+        link.href = '/pages/product.html?id=' + encodeURIComponent(p.id)
+        const img = document.createElement('img')
+        img.src = p.image_url || '/assets/images/placeholder-1.jpg'
+        img.alt = p.name
+        const h4 = document.createElement('h4')
+        h4.textContent = p.name
+        const price = document.createElement('p')
+        price.className = 'price'
+        price.textContent = formatINR(p.price_cents)
+        link.appendChild(img)
+        link.appendChild(h4)
+        card.appendChild(link)
+        card.appendChild(price)
+        similarTrack.appendChild(card)
+      })
+      similarWrap.style.display = ''
+    }
+
+    async function loadSimilar(category){
+      try{
+        const qs = category ? ('?category=' + encodeURIComponent(category)) : ''
+        const res = await fetch('/api/products' + qs)
+        const j = await res.json()
+        if (!res.ok) return
+        const rows = (j.products || []).filter(p => String(p.id) !== String(productId))
+        renderSimilar(rows.slice(0, 6))
+      }catch(e){}
+    }
+
+    async function loadProduct(){
+      if (!productId){ detailWrap.textContent = 'Missing product id.'; return }
+      try{
+        const res = await fetch('/api/products/' + encodeURIComponent(productId))
+        const j = await res.json()
+        if (!res.ok || !j.product) { detailWrap.textContent = j.error || 'Product not found.'; return }
+        renderProduct(j.product)
+        loadSimilar(j.product.category ? j.product.category.slug : '')
+      }catch(e){
+        detailWrap.textContent = 'Error loading product.'
+      }
+    }
+
+    loadProduct()
+  </script>
+  <script src="../scripts/main.js"></script>
+</body>
+</html>
+
+
+

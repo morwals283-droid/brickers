@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+  <style>
+    .auth-wrapper{max-width:420px;margin:4rem auto;padding:2rem;border:1px solid #eee;border-radius:10px;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,0.06)}
+    .auth-wrapper h1{margin-top:0;font-size:1.6rem}
+    .form-group{margin-bottom:1rem}
+    label{display:block;font-size:0.9rem;margin-bottom:0.35rem}
+    input,button,textarea{font:inherit;padding:0.65rem;border-radius:6px;border:1px solid #ddd;width:100%}
+    button{background:var(--accent);color:#fff;border:none;cursor:pointer}
+    .note{font-size:0.85rem;color:#666;margin-top:0.5rem}
+    .error{color:#c0392b}
+    .success{color:#1a9a3b}
+    .links{margin-top:1rem;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="auth-wrapper">
+      <h1>Create an account</h1>
+      <p class="note">Register to access your profile and orders.</p>
+
+      <div id="message"></div>
+
+      <form id="registerForm">
+        <div class="form-group" id="gname">
+          <label for="name">Full name</label>
+          <input id="name" name="name" type="text" placeholder="Your name">
+          <div class="field-error" id="nameError" aria-live="polite"></div>
+        </div>
+        <div class="form-group" id="gemail">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" required placeholder="you@example.com">
+          <div class="field-error" id="emailError" aria-live="polite"></div>
+        </div>
+        <div class="form-group" id="gpassword">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required placeholder="Choose a password" aria-describedby="pwStrength">
+          <div class="pw-meter" aria-hidden="true"><i id="pwBar"></i></div>
+          <div class="pw-meter-label" id="pwStrength">Strength: <strong id="pwLabel">-</strong></div>
+          <div class="field-error" id="passwordError" aria-live="polite"></div>
+        </div>
+        <div class="form-group">
+          <button id="registerSubmit" type="submit">Create account</button>
+        </div>
+      </form>
+
+      <div class="links">
+        <a class="link-fancy" href="login.html">Already have an account? <span style="font-weight:800">Sign in</span></a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('registerForm')
+    const message = document.getElementById('message')
+    const pwBar = document.getElementById('pwBar')
+    const pwLabel = document.getElementById('pwLabel')
+    function scorePassword(pw){
+      let score = 0
+      if (!pw) return 0
+      if (pw.length >= 8) score++
+      if (pw.length >= 12) score++
+      if (/[a-z]/.test(pw)) score++
+      if (/[A-Z]/.test(pw)) score++
+      if (/\d/.test(pw)) score++
+      if (/[^A-Za-z0-9]/.test(pw)) score++
+      return Math.min(score,5)
+    }
+    function updatePw(pw){
+      const strength = scorePassword(pw)
+      const percent = Math.round((strength/5)*100)
+      if (pwBar) pwBar.style.width = percent + '%'
+      const names = ['Very weak','Weak','Medium','Strong','Very strong']
+      if (pwLabel) pwLabel.textContent = pw ? names[Math.max(0,strength-1)] : '-'
+    }
+    document.getElementById('password').addEventListener('input', (e)=> updatePw(e.target.value))
+
+    function clearErrors(){ ['nameError','emailError','passwordError'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent=''; }); ['gname','gemail','gpassword'].forEach(id=>{ const el=document.getElementById(id); if(el) el.classList.remove('has-error') }) }
+    function validate(){ clearErrors(); let ok=true; const email = form.email.value.trim(); const pw = form.password.value; const emailRe = /\S+@\S+\.\S+/; if (!email || !emailRe.test(email)){ document.getElementById('emailError').textContent='Please enter a valid email'; document.getElementById('gemail').classList.add('has-error'); ok=false } if (!pw || pw.length<8){ document.getElementById('passwordError').textContent='Password must be at least 8 characters'; document.getElementById('gpassword').classList.add('has-error'); ok=false } return ok }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      message.textContent = ''
+      if (!validate()) return
+      const data = {
+        name: form.name.value.trim(),
+        email: form.email.value.trim(),
+        password: form.password.value
+      }
+      const submit = document.getElementById('registerSubmit')
+      submit.disabled = true; submit.classList.add('loading')
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          message.textContent = json.error || 'Registration failed'
+          message.className = 'error'
+          submit.disabled = false; submit.classList.remove('loading')
+          return
+        }
+        localStorage.setItem('bf_token', json.token)
+        message.textContent = 'Registration successful - redirecting home...'
+        message.className = 'success'
+        setTimeout(() => location.href = '/index.html', 800)
+      } catch (err) {
+        message.textContent = 'Network error'
+        message.className = 'error'
+        submit.disabled = false; submit.classList.remove('loading')
+      }
+    })
+  </script>
+</body>
+</html>
+
+
+
+
+
+

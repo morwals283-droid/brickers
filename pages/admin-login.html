@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Login - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+  <style>
+    .auth-wrapper{max-width:420px;margin:4rem auto;padding:2rem;border:1px solid #eee;border-radius:10px;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,0.06)}
+    .auth-wrapper h1{margin-top:0;font-size:1.6rem}
+    .form-group{margin-bottom:1rem}
+    label{display:block;font-size:0.9rem;margin-bottom:0.35rem}
+    button{background:var(--accent);color:#fff;border:none;cursor:pointer;border-radius:10px;padding:.7rem 1rem;width:100%}
+    .note{font-size:0.85rem;color:#666;margin-top:0.5rem}
+    .error{color:#c0392b}
+    .success{color:#1a9a3b}
+    .links{margin-top:1rem;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="auth-wrapper">
+      <h1>Admin sign in</h1>
+      <p class="note">Sign in with admin credentials.</p>
+
+      <div id="message"></div>
+
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input id="email" class="premium-input" name="email" type="email" required placeholder="admin@example.com">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" class="premium-input" name="password" type="password" required placeholder="********">
+        </div>
+        <div class="form-group">
+          <button type="submit">Sign in</button>
+        </div>
+      </form>
+
+      <div class="links">
+        <a href="../index.html">Back to home</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('adminLoginForm')
+    const message = document.getElementById('message')
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault()
+      message.textContent = ''
+      const data = {
+        email: form.email.value.trim(),
+        password: form.password.value
+      }
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        })
+        const json = await res.json()
+        if (!res.ok) {
+          message.textContent = json.error || 'Login failed'
+          message.className = 'error'
+          return
+        }
+        localStorage.setItem('bf_token', json.token)
+        const me = await fetch('/api/me', { headers: { 'Authorization': 'Bearer ' + json.token } })
+        const meJson = await me.json()
+        if (!me.ok || !meJson.user || meJson.user.is_admin !== 1) {
+          message.textContent = 'Not an admin'
+          message.className = 'error'
+          localStorage.removeItem('bf_token')
+          return
+        }
+        message.textContent = 'Admin login successful - redirecting to admin panel...'
+        message.className = 'success'
+        setTimeout(() => location.href = '/pages/admin.html', 800)
+      } catch (err) {
+        message.textContent = 'Network error'
+        message.className = 'error'
+      }
+    })
+  </script>
+</body>
+</html>
+
+
+

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brickers</title>
+  <link rel="stylesheet" href="styles/styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="index.html"><span class="brand-mark"><img class="brand-logo-img" src="assets/images/brickers_icon.png" alt="Brickers logo"><img class="brand-label-img" src="assets/images/brickers_label.png" alt="Brickers"></span></a>
+      <nav class="main-nav">
+        <div class="nav-item nav-products">
+          <a href="pages/products.html" class="nav-link">Products</a>
+          <div class="nav-dropdown" data-nav-dropdown></div>
+        </div>
+        <a href="pages/cart.html">Cart</a>
+        <a href="pages/about.html">About</a>
+        <a href="pages/contact.html">Contact</a>
+        <span class="auth-links">
+          <a href="/pages/login.html">Login/Register</a>
+        </span>
+        <span id="accountArea" style="margin-left:1rem"></span>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container">
+      <h2>Comfort. Style. You.</h2>
+      <p>Discover our latest collection.</p>
+      <a class="btn" href="pages/products.html">Shop Now</a>
+    </div>
+  </section>
+
+  <!-- Sample product grid -->
+  <main class="container">
+    <h3>Featured</h3>
+    <div id="featuredGrid" class="grid featured-grid">Loading featured...</div>
+  </main>
+
+  <script>
+    async function loadFeatured(){
+      const wrap = document.getElementById('featuredGrid')
+      try{
+        const res = await fetch('/api/products')
+        if (!res.ok) throw new Error('Server error')
+        const j = await res.json()
+        const rows = j.products || []
+        wrap.innerHTML = ''
+        const fmt = (c)=>{ try{return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(c)/100)}catch(e){return 'Rs ' + (Number(c)/100).toFixed(2)} }
+        const featured = rows.filter(p => p.is_featured)
+        const show = (featured.length ? featured : rows).slice(0,3)
+        show.forEach(p=>{
+          const a = document.createElement('a')
+          a.className = 'card product-card'
+          a.href = `pages/product.html?id=${encodeURIComponent(p.id)}`
+          const img = document.createElement('img')
+          img.src = p.image_url || 'assets/images/placeholder-1.jpg'
+          img.alt = p.name
+          const h4 = document.createElement('h4')
+          h4.textContent = p.name
+          const price = document.createElement('p')
+          price.className = 'price'
+          price.textContent = fmt(p.price_cents)
+          a.appendChild(img)
+          a.appendChild(h4)
+          a.appendChild(price)
+          wrap.appendChild(a)
+        })
+        if (rows.length === 0) wrap.textContent = 'No featured products'
+      }catch(e){ console.error(e); wrap.textContent = 'Error loading featured products' }
+    }
+    loadFeatured()
+  </script>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; <span id="year"></span> Brickers</p>
+    </div>
+  </footer>
+
+  <script src="scripts/main.js"></script>
+</body>
+</html>
+
+
+

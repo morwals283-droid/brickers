@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../index.html"><span class="brand-mark"><img class="brand-logo-img" src="../assets/images/brickers_icon.png" alt="Brickers logo"><img class="brand-label-img" src="../assets/images/brickers_label.png" alt="Brickers"></span></a>
+      <nav class="main-nav">
+        <div class="nav-item nav-products">
+          <a href="../pages/products.html" class="nav-link">Products</a>
+          <div class="nav-dropdown" data-nav-dropdown></div>
+        </div>
+        <a href="../pages/cart.html">Cart</a>
+        <a href="../pages/about.html">About</a>
+        <a href="../pages/contact.html">Contact</a>
+        <span class="auth-links">
+          <a href="/pages/login.html">Login/Register</a>
+        </span>
+        <span id="accountArea" style="margin-left:1rem"></span>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container" style="padding-top:1.5rem">
+    <h1 class="page-title">Checkout</h1>
+    <div id="checkoutWrap"></div>
+  </div>
+
+  <script>
+    const checkoutWrap = document.getElementById('checkoutWrap')
+
+    function formatINR(cents){
+      try{ return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(cents)/100) }
+      catch(e){ return 'Rs ' + (Number(cents)/100).toFixed(2) }
+    }
+
+    function getToken(){
+      return localStorage.getItem('bf_token') || localStorage.getItem('token')
+    }
+
+    function renderCheckout(){
+      const cart = JSON.parse(localStorage.getItem('bf_cart') || '[]')
+      if (!cart.length){
+        checkoutWrap.innerHTML = '<p class="muted">Your cart is empty.</p><a class="btn" href="/pages/products.html">Continue shopping</a>'
+        return
+      }
+      let total = 0
+      cart.forEach(i => { total += i.price_cents * i.qty })
+
+      checkoutWrap.innerHTML = `
+        <div style="display:grid;grid-template-columns:minmax(260px,1fr) minmax(240px,.7fr);gap:2rem">
+          <form id="checkoutForm" class="checkout-form">
+            <div class="form-group">
+              <label>Full name</label>
+              <div class="field-shell">
+                <input id="shipName" required placeholder="Your full name">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Phone</label>
+              <div class="field-shell">
+                <input id="shipPhone" required placeholder="+91 9xxxx xxxxx">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Address line 1</label>
+              <div class="field-shell">
+                <input id="shipLine1" required placeholder="Street address">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Address line 2</label>
+              <div class="field-shell">
+                <input id="shipLine2" placeholder="Apartment, suite, etc. (optional)">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>City</label>
+              <div class="field-shell">
+                <input id="shipCity" required placeholder="City">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>State</label>
+              <div class="field-shell">
+                <input id="shipState" required placeholder="State">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Postal code</label>
+              <div class="field-shell">
+                <input id="shipPostal" required placeholder="Postal code">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Country</label>
+              <div class="field-shell">
+                <input id="shipCountry" required value="India">
+              </div>
+            </div>
+            <div class="muted" style="margin:.8rem 0">Payment method: Cash on Delivery (COD)</div>
+            <button class="btn-primary" type="submit">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="21" r="1"></circle><circle cx="19" cy="21" r="1"></circle><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.7a1 1 0 0 0 1-.8L21 7H6"></path></svg>
+              Place order
+            </button>
+            <div id="checkoutMsg" class="muted" style="margin-top:.6rem"></div>
+          </form>
+          <div>
+            <div style="border:1px solid #eee;border-radius:14px;padding:1rem;background:#fff">
+              <h3 style="margin-top:0">Order summary</h3>
+              ${cart.map(i => `<div style="display:flex;justify-content:space-between;margin:.35rem 0"><span>${i.name} x ${i.qty}</span><span>${formatINR(i.price_cents * i.qty)}</span></div>`).join('')}
+              <hr style="border:none;border-top:1px solid #f1ece3;margin:.6rem 0">
+              <strong>Total: ${formatINR(total)}</strong>
+            </div>
+          </div>
+        </div>
+      `
+
+      document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        const token = getToken()
+        if (!token){
+          location.href = '/pages/login.html'
+          return
+        }
+        const payload = {
+          items: cart.map(i => ({ product_id: i.id, qty: i.qty, size: i.size })),
+          shipping: {
+            name: document.getElementById('shipName').value.trim(),
+            phone: document.getElementById('shipPhone').value.trim(),
+            line1: document.getElementById('shipLine1').value.trim(),
+            line2: document.getElementById('shipLine2').value.trim(),
+            city: document.getElementById('shipCity').value.trim(),
+            state: document.getElementById('shipState').value.trim(),
+            postal_code: document.getElementById('shipPostal').value.trim(),
+            country: document.getElementById('shipCountry').value.trim()
+          }
+        }
+        const msg = document.getElementById('checkoutMsg')
+        msg.textContent = 'Placing order...'
+        try{
+          const res = await fetch('/api/orders', {
+            method:'POST',
+            headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + token },
+            body: JSON.stringify(payload)
+          })
+          const j = await res.json()
+          if (!res.ok){
+            msg.textContent = j.error || 'Order failed'
+            return
+          }
+          localStorage.removeItem('bf_cart')
+          msg.textContent = `Order placed! Estimated delivery: ${new Date(j.est_delivery_date).toLocaleDateString()}`
+          setTimeout(()=>{ location.href = '/pages/orders.html' }, 1200)
+        }catch(e){
+          msg.textContent = 'Network error'
+        }
+      })
+    }
+
+    renderCheckout()
+  </script>
+  <script src="../scripts/main.js"></script>
+</body>
+</html>
+
+
+

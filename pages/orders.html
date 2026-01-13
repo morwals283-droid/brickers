@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../index.html"><span class="brand-mark"><img class="brand-logo-img" src="../assets/images/brickers_icon.png" alt="Brickers logo"><img class="brand-label-img" src="../assets/images/brickers_label.png" alt="Brickers"></span></a>
+      <nav class="main-nav">
+        <div class="nav-item nav-products">
+          <a href="../pages/products.html" class="nav-link">Products</a>
+          <div class="nav-dropdown" data-nav-dropdown></div>
+        </div>
+        <a href="../pages/cart.html">Cart</a>
+        <a href="../pages/about.html">About</a>
+        <a href="../pages/contact.html">Contact</a>
+        <span class="auth-links">
+          <a href="/pages/login.html">Login/Register</a>
+        </span>
+        <span id="accountArea" style="margin-left:1rem"></span>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container" style="padding-top:1.5rem">
+    <h1 class="page-title">My orders</h1>
+    <div id="ordersWrap">Loading...</div>
+  </div>
+
+  <script>
+    function getToken(){
+      return localStorage.getItem('bf_token') || localStorage.getItem('token')
+    }
+
+    function formatINR(cents){
+      try{ return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(cents)/100) }
+      catch(e){ return 'Rs ' + (Number(cents)/100).toFixed(2) }
+    }
+
+    async function loadOrders(){
+      const wrap = document.getElementById('ordersWrap')
+      if (location.protocol === 'file:'){
+        wrap.innerHTML = '<p class="muted">Please start the server and open this page from http://127.0.0.1:3000 so orders can load.</p>'
+        return
+      }
+      const token = getToken()
+      if (!token){
+        location.href = '/pages/login.html'
+        return
+      }
+      try{
+        const res = await fetch('/api/orders/me', { headers:{ 'Authorization':'Bearer ' + token } })
+        const j = await res.json()
+        if (!res.ok){
+          wrap.textContent = j.error || 'Failed to load orders'
+          return
+        }
+        const rows = j.orders || []
+        if (!rows.length){
+          wrap.innerHTML = '<p class="muted">No orders yet.</p>'
+          return
+        }
+        wrap.innerHTML = rows.map(o => `
+          <div style="border:1px solid #eee;border-radius:14px;padding:1rem;background:#fff;margin-bottom:.8rem">
+            <div style="display:flex;justify-content:space-between;gap:1rem">
+              <div>
+                <div><strong>Order #${o.id}</strong></div>
+                <div class="muted">${new Date(o.created_at).toLocaleString()} - ${o.status}</div>
+              </div>
+              <div><strong>${formatINR(o.total_cents)}</strong></div>
+            </div>
+            <div class="muted" style="margin-top:.4rem">Estimated delivery: ${o.est_delivery_date ? new Date(o.est_delivery_date).toLocaleDateString() : '-'}</div>
+          </div>
+        `).join('')
+      }catch(e){
+        wrap.textContent = 'Network error'
+      }
+    }
+
+    loadOrders()
+  </script>
+  <script src="../scripts/main.js"></script>
+</body>
+</html>
+
+
+

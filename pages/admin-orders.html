@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin - Orders - Brickers</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+  <style>
+    .admin-card{max-width:960px;margin:2rem auto;padding:1rem;background:#fff;border:1px solid #eee;border-radius:8px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:.5rem;text-align:left;border-bottom:1px solid #f0f0f0}
+    .muted{color:#666;font-size:0.9rem}
+    .btn{padding:.45rem .8rem;border-radius:6px;border:none;cursor:pointer}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-back{background:#f3f4f6;border:1px solid #e6e9ef;padding:.4rem .75rem;border-radius:8px;display:inline-flex;align-items:center;gap:.5rem;cursor:pointer;transition:transform .12s,box-shadow .12s}
+    .btn-back:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(20,20,60,0.06)}
+    .detail-card{margin-top:1rem;border:1px solid #eee;border-radius:12px;padding:1rem;background:#fafafa}
+    .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+    .tag{display:inline-flex;align-items:center;gap:.35rem;padding:.2rem .5rem;border-radius:999px;border:1px solid #e6dfd6;background:#fff;font-size:.8rem}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="admin-card">
+      <div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem">
+        <button id="backBtn" class="btn-back" aria-label="Back to admin dashboard">? Back</button>
+        <h2 style="margin:0">Order management</h2>
+      </div>
+      <div id="loginArea"></div>
+      <div id="mainArea" style="display:none">
+        <p class="muted">Review and update orders.</p>
+        <div id="tableWrap">Loading...</div>
+        <div id="detailWrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const loginArea = document.getElementById('loginArea')
+    const mainArea = document.getElementById('mainArea')
+    const tableWrap = document.getElementById('tableWrap')
+    const detailWrap = document.getElementById('detailWrap')
+
+    function getToken(){ return localStorage.getItem('token') || localStorage.getItem('bf_token') }
+    function setToken(v){ localStorage.setItem('token', v) }
+
+    function renderLogin(){
+      loginArea.innerHTML = `
+        <div style="max-width:520px">
+          <h3>Admin sign-in</h3>
+          <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+            <input id="lemail" placeholder="email" style="flex:1;padding:.5rem;border:1px solid #eee;border-radius:6px">
+            <input id="lpass" placeholder="password" type="password" style="flex:1;padding:.5rem;border:1px solid #eee;border-radius:6px">
+            <button id="loginBtn" class="btn btn-primary">Login</button>
+          </div>
+          <div id="loginMsg" class="muted" style="margin-top:.6rem"></div>
+        </div>
+      `
+      document.getElementById('loginBtn').addEventListener('click', async ()=>{
+        const email = document.getElementById('lemail').value
+        const password = document.getElementById('lpass').value
+        if (!email || !password) return document.getElementById('loginMsg').textContent = 'Enter email & password'
+        document.getElementById('loginMsg').textContent = 'Signing in...'
+        try{
+          const res = await fetch('/api/login', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ email, password }) })
+          const j = await res.json()
+          if (!res.ok) return document.getElementById('loginMsg').textContent = j.error || 'Login failed'
+          setToken(j.token)
+          initAfterLogin()
+        }catch(err){ document.getElementById('loginMsg').textContent = 'Network error' }
+      })
+    }
+
+    function formatINR(cents){
+      try{ return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(cents)/100) }
+      catch(e){ return '?' + (Number(cents)/100).toFixed(2) }
+    }
+
+    async function initAfterLogin(){
+      loginArea.style.display = 'none'
+      mainArea.style.display = ''
+      await loadOrders()
+    }
+
+    async function loadOrders(){
+      const token = getToken()
+      try{
+        const res = await fetch('/api/admin/orders', { headers: { 'Authorization': 'Bearer ' + token } })
+        const j = await res.json()
+        if(!res.ok){
+          loginArea.style.display = ''
+          mainArea.style.display = 'none'
+          loginArea.innerHTML = '<div class="muted">Access denied. Please login as admin.</div>'
+          renderLogin()
+          return
+        }
+        const rows = j.orders || []
+        if(rows.length === 0){ tableWrap.innerHTML = '<div class="muted">No orders</div>'; return }
+        const table = document.createElement('table')
+        const thead = document.createElement('thead')
+        thead.innerHTML = '<tr><th>ID</th><th>User</th><th>Total</th><th>Payment</th><th>Status</th><th>ETA</th><th>Actions</th></tr>'
+        table.appendChild(thead)
+        const tbody = document.createElement('tbody')
+        rows.forEach(o => {
+          const tr = document.createElement('tr')
+          tr.innerHTML = `<td>#${o.id}</td><td>${o.user_email || '-'}</td><td>${formatINR(o.total_cents)}</td><td>${o.payment_method || 'cod'}</td><td>${o.status}</td><td>${o.est_delivery_date ? new Date(o.est_delivery_date).toLocaleDateString() : '-'}</td><td><button class="btn viewBtn" data-id="${o.id}">View</button> <select data-id="${o.id}" class="statusSel"><option value="pending">pending</option><option value="packed">packed</option><option value="shipped">shipped</option><option value="delivered">delivered</option><option value="cancelled">cancelled</option></select></td>`
+          tbody.appendChild(tr)
+          const sel = tr.querySelector('.statusSel')
+          if (sel) sel.value = o.status
+        })
+        table.appendChild(tbody)
+        tableWrap.innerHTML = ''
+        tableWrap.appendChild(table)
+        table.querySelectorAll('.statusSel').forEach(sel => sel.addEventListener('change', ()=> updateStatus(sel.dataset.id, sel.value)))
+        table.querySelectorAll('.viewBtn').forEach(btn => btn.addEventListener('click', ()=> loadOrderDetail(btn.dataset.id)))
+      }catch(e){ console.error(e); tableWrap.innerHTML = '<div class="muted">Error loading orders</div>' }
+    }
+
+    async function loadOrderDetail(id){
+      const token = getToken()
+      try{
+        const res = await fetch('/api/admin/orders/' + id, { headers: { 'Authorization': 'Bearer ' + token } })
+        const j = await res.json()
+        if (!res.ok){ detailWrap.innerHTML = '<div class="muted">Unable to load order details.</div>'; return }
+        const o = j.order
+        const items = j.items || []
+        detailWrap.innerHTML = `
+          <div class="detail-card">
+            <h3 style="margin-top:0">Order #${o.id} details</h3>
+            <div class="detail-grid">
+              <div>
+                <div class="tag">Payment: ${o.payment_method || 'cod'}</div>
+                <div class="muted" style="margin-top:.5rem">Status: ${o.status}</div>
+                <div class="muted">Placed: ${new Date(o.created_at).toLocaleString()}</div>
+                <div class="muted">ETA: ${o.est_delivery_date ? new Date(o.est_delivery_date).toLocaleDateString() : '-'}</div>
+              </div>
+              <div>
+                <strong>Shipping address</strong>
+                <div>${o.shipping_name}</div>
+                <div class="muted">${o.shipping_phone}</div>
+                <div class="muted">${o.shipping_line1}${o.shipping_line2 ? ', ' + o.shipping_line2 : ''}</div>
+                <div class="muted">${o.shipping_city}, ${o.shipping_state} ${o.shipping_postal_code}</div>
+                <div class="muted">${o.shipping_country}</div>
+              </div>
+            </div>
+            <div style="margin-top:.8rem">
+              <strong>Items</strong>
+              ${items.map(i => `<div style="display:flex;justify-content:space-between;border-bottom:1px dashed #e6dfd6;padding:.35rem 0"><span>${i.name_snapshot} ${i.size ? '(' + i.size + ')' : ''} x ${i.qty}</span><span>${formatINR(i.price_cents * i.qty)}</span></div>`).join('')}
+            </div>
+          </div>
+        `
+      }catch(e){ detailWrap.innerHTML = '<div class="muted">Network error loading order details.</div>' }
+    }
+
+    async function updateStatus(id, status){
+      const token = getToken()
+      try{
+        const res = await fetch('/api/admin/orders/' + id, { method: 'PATCH', headers: { 'Content-Type':'application/json', 'Authorization':'Bearer ' + token }, body: JSON.stringify({ status }) })
+        const j = await res.json()
+        if (!res.ok) return alert(j.error || 'Update failed')
+      }catch(e){ alert('Network error') }
+    }
+
+    (async ()=>{
+      const t = getToken()
+      if (t) {
+        await initAfterLogin()
+      } else {
+        renderLogin()
+      }
+    })()
+
+    const backBtn = document.getElementById('backBtn')
+    if (backBtn) backBtn.addEventListener('click', ()=> { location.href = '/pages/admin.html' })
+  </script>
+</body>
+</html>
+
+
+
+
+
